@@ -38,12 +38,13 @@ app.post('/api/livres', (req: Request, res: Response) => {
         res.status(500).json({ error: err.message });
         return;
       }
-      res.json({ id: this.lastID, message: "Livre ajouté !" });
+      res.json({ id: this.lastID, message: "Livre ajouté :)" });
     }
   );
 });
 
-// Route de test pour ajouter un livre
+
+// Voir livre ajouter 
 app.get('/api/test-add', (req: Request, res: Response) => {
   db.run(
     "INSERT INTO books (titre, auteur, note, status, memo) VALUES (?, ?, ?, ?, ?)",
