@@ -1,113 +1,86 @@
-import sqlite3 from 'sqlite3';
-import fs from 'fs';
+import Database from 'better-sqlite3';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 
-console.log('🔄 Reset de la base de données...');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
-// Supprimer l'ancienne base si elle existe
-if (fs.existsSync('./bibliotheque.db')) {
-  fs.unlinkSync('./bibliotheque.db');
-  console.log('✅ Ancienne base supprimée');
+// Créer/ouvrir la base de données
+const db = new Database(join(__dirname, 'bibliotheque.db'));
+
+// Activer les clés étrangères
+db.exec('PRAGMA foreign_keys = ON');
+
+// Créer la table users
+db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        email TEXT NOT NULL UNIQUE,
+        password TEXT NOT NULL,
+        date_inscription DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+`);
+
+// Créer la table books avec référence à user_id
+db.exec(`
+    CREATE TABLE IF NOT EXISTS books (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titre TEXT NOT NULL,
+        auteur TEXT NOT NULL,
+        genre TEXT,
+        isbn TEXT,
+        note INTEGER CHECK(note >= 0 AND note <= 5),
+        status TEXT CHECK(status IN ('non_lu', 'en_cours', 'lu', 'abandonne')),
+        memo TEXT,
+        image_url TEXT,
+        date_lecture DATE,
+        date_ajout DATETIME DEFAULT CURRENT_TIMESTAMP,
+        user_id INTEGER,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+`);
+
+// Vérifier si la colonne user_id existe déjà
+const columns = db.prepare("PRAGMA table_info(books)").all();
+const hasUserId = columns.some((col: any) => col.name === 'user_id');
+
+if (!hasUserId) {
+    console.log('Ajout de la colonne user_id à la table books...');
+    db.exec('ALTER TABLE books ADD COLUMN user_id INTEGER REFERENCES users(id)');
 }
 
-// Créer la nouvelle base de données
-const db = new sqlite3.Database('./bibliotheque.db', (err) => {
-  if (err) {
-    console.error('❌ Erreur ouverture base:', err.message);
-  } else {
-    console.log('✅ Nouvelle base créée : bibliotheque.db');
-  }
-});
+console.log('✅ Base de données configurée avec succès !');
+console.log('Tables créées : users, books (avec user_id)');
 
-// Créer la table avec NOUVELLE STRUCTURE
-db.serialize(() => {
-  db.run(`
-    CREATE TABLE books (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      titre TEXT NOT NULL,
-      auteur TEXT NOT NULL,
-      genre TEXT,
-      isbn TEXT,
-      note INTEGER CHECK(note >= 0 AND note <= 5),
-      status TEXT CHECK(status IN ('non_lu', 'en_cours', 'lu', 'abandonne')),
-      memo TEXT,
-      image_url TEXT,
-      date_lecture DATE,
-      date_ajout DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-  `, (err) => {
-    if (err) {
-      console.error('❌ Erreur création table:', err.message);
-    } else {
-      console.log('✅ Table "books" créée avec nouvelle structure');
+// Créer un utilisateur de test (optionnel)
+import bcrypt from 'bcrypt';
+
+async function createTestUser() {
+    try {
+        const hashedPassword = await bcrypt.hash('password123', 10);
+        
+        const stmt = db.prepare(`
+            INSERT OR IGNORE INTO users (username, email, password) 
+            VALUES (?, ?, ?)
+        `);
+        
+        stmt.run('testuser', 'test@example.com', hashedPassword);
+        console.log('👤 Utilisateur de test créé : testuser / password123');
+    } catch (error) {
+        console.log('Utilisateur de test déjà existant ou erreur :', error);
     }
-  });
-  
-  // Insérer données de test
-  const stmt = db.prepare(`
-    INSERT INTO books (titre, auteur, genre, isbn, note, status, memo, date_lecture) 
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  
-  stmt.run(
-    "Le Petit Prince", 
-    "Antoine de Saint-Exupéry", 
-    "Jeunesse", 
-    "978-2070612758", 
-    5, 
-    "lu", 
-    "Un classique magnifique sur l'amitié",
-    "2024-01-15"
-  );
-  
-  stmt.run(
-    "1984", 
-    "George Orwell", 
-    "Science-Fiction", 
-    "978-0451524935", 
-    5, 
-    "lu", 
-    "Vision dystopique glaçante",
-    "2024-02-20"
-  );
-  
-  stmt.run(
-    "Dune", 
-    "Frank Herbert", 
-    "Science-Fiction", 
-    "978-0441172719", 
-    4, 
-    "en_cours", 
-    "Univers complexe et fascinant",
-    null
-  );
-  
-  stmt.run(
-    "Harry Potter à l'école des sorciers", 
-    "J.K. Rowling", 
-    "Fantasy", 
-    "978-2070584628", 
-    5, 
-    "lu", 
-    "Le début d'une saga légendaire",
-    "2023-12-10"
-  );
-  
-  stmt.run(
-    "L'Étranger", 
-    "Albert Camus", 
-    "Roman", 
-    null,
-    3, 
-    "non_lu", 
-    "À lire pour le cours",
-    null
-  );
-  
-  stmt.finalize();
-  
-  console.log("✅ 5 livres de test ajoutés");
-  
-  db.close(() => {
-    console.log('🚀 Base de données prête !');
-  });
-});
+}
+
+// Créer l'utilisateur de test
+await createTestUser();
+
+// Afficher les statistiques
+const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get() as any;
+const bookCount = db.prepare('SELECT COUNT(*) as count FROM books').get() as any;
+
+console.log(`📊 Statistiques :`);
+console.log(`   - ${userCount.count} utilisateur(s)`);
+console.log(`   - ${bookCount.count} livre(s)`);
+
+db.close();
