@@ -210,7 +210,7 @@ app.get('/api/livres', authenticateToken, (req: Request & { user?: UserPayload }
 
 // AJOUTER UN LIVRE (pour l'utilisateur connecté)
 app.post('/api/livres', authenticateToken, (req: Request & { user?: UserPayload }, res: Response) => {
-    const { titre, auteur, genre, isbn, note, status, memo, image_url, date_lecture } = req.body;
+    const { titre, auteur, isbn, note, status, memo, image_url, date_lecture } = req.body;
 
     if (!titre || !auteur) {
         return res.status(400).json({ error: 'Le titre et l\'auteur sont requis' });
@@ -218,14 +218,13 @@ app.post('/api/livres', authenticateToken, (req: Request & { user?: UserPayload 
 
     try {
         const stmt = db.prepare(`
-            INSERT INTO books (titre, auteur, genre, isbn, note, status, memo, image_url, date_lecture, user_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO books (titre, auteur, isbn, note, status, memo, image_url, date_lecture, user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         const result = stmt.run(
             titre,
             auteur,
-            genre || null,
             isbn || null,
             note || null,
             status || 'non_lu',
@@ -244,6 +243,7 @@ app.post('/api/livres', authenticateToken, (req: Request & { user?: UserPayload 
 
     } catch (error) {
         console.error('Erreur ajout livre:', error);
+        console.error('Détails:', error);  // ✅ Affiche plus de détails
         res.status(500).json({ error: 'Erreur lors de l\'ajout du livre' });
     }
 });

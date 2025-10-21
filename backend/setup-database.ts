@@ -31,7 +31,8 @@ db.exec(`
         genre TEXT,
         isbn TEXT,
         note INTEGER CHECK(note >= 0 AND note <= 5),
-        status TEXT CHECK(status IN ('non_lu', 'en_cours', 'lu', 'abandonne')),
+        
+        status TEXT CHECK(status IN ('à lire', 'en cours', 'lu', 'abandonné')),
         memo TEXT,
         image_url TEXT,
         date_lecture DATE,
