@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import bcrypt from 'bcrypt';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -6,10 +7,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // Créer/ouvrir la base de données
-const db = new Database(join(__dirname, 'bibliotheque.db'));
+const db = new Database(join(__dirname, '..', 'bibliotheque.db'));
 
 // Activer les clés étrangères
 db.exec('PRAGMA foreign_keys = ON');
+
+console.log('🔧 Initialisation de la base de données...\n');
 
 // Créer la table users
 db.exec(`
@@ -22,41 +25,35 @@ db.exec(`
     )
 `);
 
-// Créer la table books avec référence à user_id
+console.log('✅ Table "users" créée');
+
+// Créer la table books 
 db.exec(`
     CREATE TABLE IF NOT EXISTS books (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         titre TEXT NOT NULL,
         auteur TEXT NOT NULL,
-        genre TEXT,
+        category TEXT,
         isbn TEXT,
+        publisher TEXT,
+        published_date TEXT,
+        page_count INTEGER,
+        language TEXT DEFAULT 'fr',
+        average_rating_google REAL,
         note INTEGER CHECK(note >= 0 AND note <= 5),
-        
-        status TEXT CHECK(status IN ('à lire', 'en cours', 'lu', 'abandonné')),
+        status TEXT CHECK(status IN ('à lire', 'en cours', 'lu', 'abandonné')) DEFAULT 'à lire',
         memo TEXT,
         image_url TEXT,
         date_lecture DATE,
         date_ajout DATETIME DEFAULT CURRENT_TIMESTAMP,
-        user_id INTEGER,
+        user_id INTEGER NOT NULL,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )
 `);
 
-// Vérifier si la colonne user_id existe déjà
-const columns = db.prepare("PRAGMA table_info(books)").all();
-const hasUserId = columns.some((col: any) => col.name === 'user_id');
+console.log('Table books créée');
 
-if (!hasUserId) {
-    console.log('Ajout de la colonne user_id à la table books...');
-    db.exec('ALTER TABLE books ADD COLUMN user_id INTEGER REFERENCES users(id)');
-}
-
-console.log('✅ Base de données configurée avec succès !');
-console.log('Tables créées : users, books (avec user_id)');
-
-// Créer un utilisateur de test (optionnel)
-import bcrypt from 'bcrypt';
-
+// Créer un utilisateur de TEST
 async function createTestUser() {
     try {
         const hashedPassword = await bcrypt.hash('password123', 10);
@@ -66,10 +63,15 @@ async function createTestUser() {
             VALUES (?, ?, ?)
         `);
         
-        stmt.run('testuser', 'test@example.com', hashedPassword);
-        console.log('👤 Utilisateur de test créé : testuser / password123');
+        const result = stmt.run('testuser', 'test@example.com', hashedPassword);
+        
+        if (result.changes > 0) {
+            console.log('Utilisateur de test créé : testuser / password123');
+        } else {
+            console.log('Utilisateur de test déjà existant');
+        }
     } catch (error) {
-        console.log('Utilisateur de test déjà existant ou erreur :', error);
+        console.error('❌ Erreur création utilisateur de test:', error);
     }
 }
 
@@ -80,8 +82,11 @@ await createTestUser();
 const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get() as any;
 const bookCount = db.prepare('SELECT COUNT(*) as count FROM books').get() as any;
 
-console.log(`📊 Statistiques :`);
+console.log(`\n📊 Statistiques :`);
 console.log(`   - ${userCount.count} utilisateur(s)`);
 console.log(`   - ${bookCount.count} livre(s)`);
+
+console.log('\n✅ Base de données configurée avec succès !');
+console.log('🎯 Status valides : "à lire", "en cours", "lu", "abandonné"');
 
 db.close();
