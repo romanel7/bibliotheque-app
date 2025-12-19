@@ -1,15 +1,37 @@
+import dotenv from 'dotenv';
+dotenv.config();
+import badgesRoutes from './routes/badgesRoutes';
+
+console.log('Gemini API Key chargée:', process.env.GEMINI_API_KEY ? 'OUI' : 'NON');
+
 import express from 'express';
 import cors from 'cors';
+import './config/setup-database.js'; 
 import db from './config/database.js';
 import authRoutes from './routes/authRoutes.js';
 import bookRoutes from './routes/bookRoutes.js';
+import aiRoutes from './routes/aiRoutes';
+import userRoutes from './routes/userRoutes.js'; 
 
 const app = express();
 const PORT = 3000;
 
-// Middleware
+
 app.use(cors());
 app.use(express.json());
+
+// ===============================================
+// ROUTES
+// ===============================================
+// Routes statiques
+app.use('/badges', express.static('public/badges'));
+
+// Routes API groupées
+app.use('/api', authRoutes);
+app.use('/api', bookRoutes);
+app.use('/api', userRoutes);    
+app.use('/api/ai', aiRoutes);
+app.use('/api/badges', badgesRoutes);
 
 // Route de test
 app.get('/', (req, res) => {
@@ -19,8 +41,13 @@ app.get('/', (req, res) => {
         endpoints: {
             auth: {
                 register: 'POST /api/register',
-                login: 'POST /api/login',
-                profile: 'GET /api/profile'
+                login: 'POST /api/login'
+            },
+            user: {
+                profile: 'GET /api/profile',
+                updateProfile: 'PUT /api/profile',
+                updatePassword: 'PUT /api/profile/password',
+                deleteAccount: 'DELETE /api/profile'
             },
             books: {
                 list: 'GET /api/livres',
@@ -31,21 +58,16 @@ app.get('/', (req, res) => {
     });
 });
 
-// Routes
-app.use('/api', authRoutes);
-app.use('/api', bookRoutes);
-
-// Démarrer le serveur
+// ===============================================
+// DÉMARRER LE SERVEUR
+// ===============================================
 app.listen(PORT, () => {
-    console.log(`🚀 Serveur démarré sur http://localhost:${PORT}`);
-    console.log('📚 API Bibliothèque avec authentification active');
-    console.log('🔐 Routes protégées : /api/livres, /api/profile');
-    console.log('🔓 Routes publiques : /api/register, /api/login');
+    console.log(`Serveur démarré sur http://localhost:${PORT}`);
 });
 
 // Fermer la bdd
 process.on('SIGINT', () => {
-    console.log('\n👋 Fermeture du serveur...');
+    console.log('\nFermeture du serveur :)');
     db.close();
     process.exit(0);
 });

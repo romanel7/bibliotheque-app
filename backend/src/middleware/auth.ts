@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = 'la_cles_super_super_super_secrete_a_changer'; // la mettre dans une variable d’environnement : .env 
+import dotenv from 'dotenv';
+dotenv.config();
 
 // Interface pour TypeScript
 export interface UserPayload {
@@ -30,7 +30,7 @@ export const authenticateToken = (
     }
 
     // Vérifier le token
-    jwt.verify(token, JWT_SECRET, (err, user) => {
+    jwt.verify(token, process.env.JWT_SECRET as string, (err, user) => {
         if (err) {
             res.status(403).json({ error: 'Token invalide' });
             return;
@@ -41,4 +41,5 @@ export const authenticateToken = (
     });
 };
 
-export { JWT_SECRET };
+// Export du secret pour utilisation ailleurs (login, etc.)
+export const JWT_SECRET = process.env.JWT_SECRET as string;
